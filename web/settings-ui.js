@@ -97,6 +97,14 @@
     ['light', 'Light', 'Warm paper'],
     ['dark', 'Dark', 'Obsidian'],
   ];
+  const FONT_KEY = 'gauge-font';
+  const DEFAULT_FONT = 'avenir-next';
+  const FONTS = [
+    ['space-grotesk', 'Space Grotesk', 'Geometric tech'],
+    ['system', 'System', 'macOS SF Pro'],
+    ['avenir-next', 'Avenir Next', 'Default'],
+  ];
+  const FONT_IDS = new Set(FONTS.map(([id]) => id));
   const ICON_KEY = 'app_icon';
   const ICON_LABELS = { gauge: 'Gauge', classic: 'Classic' };
   const ICON_DESC = { gauge: 'Dial arc', classic: 'Classic G' };
@@ -805,6 +813,8 @@
     function renderPreferencesTab() {
       const genSec = section('general');
       const theme = localStorage.getItem('gauge-theme') || 'auto';
+      const rawFont = document.documentElement.dataset.font || localStorage.getItem(FONT_KEY) || DEFAULT_FONT;
+      const font = FONT_IDS.has(rawFont) ? rawFont : DEFAULT_FONT;
       const iconField = genSec && genSec.fields.find((f) => f.key === ICON_KEY);
       const proxyField = genSec && genSec.fields.find((f) => f.key === 'proxy_url');
       const webhookField = genSec && genSec.fields.find((f) => f.key === 'webhook_url');
@@ -820,6 +830,16 @@
             <span>${esc(sub)}</span>
           </button>`;
       }).join('');
+
+      const fontRows = FONTS.map(([val, label, sub]) => `
+        <button class="sx-font-row" type="button" role="radio" data-font-choice="${val}" aria-checked="${val === font}" style="font-family: var(--font-${val})" title="Font: ${esc(label)}">
+          <span class="sx-font-aa" aria-hidden="true">Aa</span>
+          <span class="sx-font-meta">
+            <b>${esc(label)}</b>
+            <span>${esc(sub)}</span>
+          </span>
+          <span class="sx-font-sample" aria-hidden="true">84% · 2h 15m</span>
+        </button>`).join('');
 
       const iconTiles = iconField ? (iconField.options || []).map((o) => `
         <button class="sx-tile" type="button" role="radio" data-icon-choice="${esc(o)}" aria-checked="${o === iconField.value}" title="Menu bar icon: ${esc(ICON_LABELS[o] || o)}">
@@ -921,6 +941,13 @@
             <span class="sx-card-sub">Synced with Overview</span>
           </div>
           <div class="sx-radio-grid-3" role="radiogroup" aria-label="Theme">${themeTiles}</div>
+        </div>
+        <div class="sx-card sx-card-pad">
+          <div class="sx-card-head">
+            <span class="sx-card-title">Font</span>
+            <span class="sx-card-sub">Live preview</span>
+          </div>
+          <div class="sx-font-list" role="radiogroup" aria-label="Font">${fontRows}</div>
         </div>
         ${iconTiles ? `
         <div class="sx-card sx-card-pad">
@@ -1184,7 +1211,7 @@
       const isNumber = f.kind === 'number';
       const value = f.configured ? f.value : '';
       const placeholder = f.placeholder || f.default || '';
-      const input = `<input class="sx-input${isNumber ? ' num' : ''}" data-text="${key}" type="${isNumber ? 'number' : 'text'}"${isNumber ? ' step="any" inputmode="decimal"' : ''}
+      const input = `<input class="sx-input${isNumber ? ' num' : ''}" data-text="${key}" type="text"${isNumber ? ' inputmode="decimal"' : ''}
           value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false" />`;
       if (isNumber) {
         return `
@@ -1237,8 +1264,8 @@
               </span>
               <span class="sx-flag" aria-live="polite"></span>
               <span class="sx-num">
-                <input class="sx-input num" data-text="${key}" type="number" step="1" min="${esc(f.min || 1)}" inputmode="numeric"
-                  value="${esc(f.configured ? f.value : '')}" placeholder="${esc(f.default || '')}" autocomplete="off" />
+                <input class="sx-input num" data-text="${key}" type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${esc(f.configured ? f.value : '')}" placeholder="${esc(f.default || '')}" autocomplete="off" spellcheck="false" />
                 <i>min</i>
               </span>
             </div>
@@ -1966,6 +1993,14 @@
         localStorage.setItem('gauge-theme', theme);
         if (opts.onTheme) opts.onTheme(theme);
         root.querySelectorAll('[data-theme-choice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeChoice === theme)));
+        return;
+      }
+      if (d.fontChoice) {
+        const font = FONT_IDS.has(d.fontChoice) ? d.fontChoice : DEFAULT_FONT;
+        document.documentElement.dataset.font = font;
+        localStorage.setItem(FONT_KEY, font);
+        if (opts.onFont) opts.onFont(font);
+        root.querySelectorAll('[data-font-choice]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.fontChoice === font)));
         return;
       }
       if (d.iconChoice) {

@@ -1,9 +1,23 @@
 /* Gauge base styles shared by the popover and settings-ui.css: palette,
-   reset, avatar, panel and toast. No external assets. */
+   reset, avatar, panel and toast. Bundled fonts stay offline/self-contained. */
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/SpaceGrotesk-Variable.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
-  --font-sans: "Avenir Next", Avenir, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+  --font-avenir-next: "Avenir Next", Avenir, -apple-system, BlinkMacSystemFont, "SF Pro Text",
     "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-space-grotesk: "Space Grotesk", -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "PingFang SC", "Helvetica Neue", sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "PingFang SC", "Helvetica Neue", sans-serif;
+
+  --font-sans: var(--font-avenir-next);
 
   --bg: #f7f7f4;
   --surface: #ffffff;
@@ -66,7 +80,13 @@
   --danger: #f0736a; --track: #262a30;
 }
 
+:root[data-font="space-grotesk"] { --font-sans: var(--font-space-grotesk); }
+:root[data-font="system"]        { --font-sans: var(--font-system); }
+:root[data-font="avenir-next"]   { --font-sans: var(--font-avenir-next); }
+
 * { box-sizing: border-box; }
+
+button, input, select, textarea { font-family: inherit; }
 
 html { -webkit-text-size-adjust: 100%; }
 

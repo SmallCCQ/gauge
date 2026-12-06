@@ -948,12 +948,18 @@ textarea.sx-input {
   color: var(--sx-ink-3);
 }
 .sx-input.num {
-  width: 60px;
+  width: 56px;
   height: 27px;
-  padding: 0 7px;
+  padding: 0 8px;
   text-align: right;
   font-family: var(--sx-mono);
   font-size: 11.5px;
+  -moz-appearance: textfield;
+}
+.sx-input.num::-webkit-inner-spin-button,
+.sx-input.num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .sx-num {
@@ -1142,6 +1148,82 @@ textarea.sx-input {
   font-family: var(--sx-mono);
   font-size: 10px;
   font-weight: 600;
+}
+
+/* Font picker list */
+.sx-font-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.sx-font-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--sx-border);
+  border-radius: 10px;
+  background: var(--sx-surface-sub);
+  color: var(--sx-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.sx-font-row:hover {
+  border-color: var(--sx-border-strong);
+}
+.sx-font-row[aria-checked="true"] {
+  background: var(--sx-surface);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--sx-ink);
+}
+.sx-font-row:focus-visible { outline: none; box-shadow: var(--sx-focus); }
+.sx-font-aa {
+  flex: none;
+  width: 30px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--sx-surface-muted);
+  color: var(--sx-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.sx-font-row[aria-checked="true"] .sx-font-aa {
+  background: var(--sx-primary-bg);
+  color: var(--sx-primary-fg);
+}
+.sx-font-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sx-font-meta b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sx-ink);
+  line-height: 1.2;
+}
+.sx-font-meta span {
+  font-size: 10.5px;
+  color: var(--sx-ink-3);
+  line-height: 1.2;
+}
+.sx-font-sample {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--sx-ink-2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.sx-font-row[aria-checked="true"] .sx-font-sample {
+  color: var(--sx-ink);
 }
 
 /* ---------- Network & Alerts cards ---------- */

@@ -595,6 +595,9 @@ const settingsUI = GaugeSettings.create({
     currentTheme = theme;
     paintThemeButton(theme);
   },
+  onFont() {
+    fitWindow();
+  },
   onSaved() {
     load();
     requestAnimationFrame(syncScrollDepth);

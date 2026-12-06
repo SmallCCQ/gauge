@@ -27,3 +27,22 @@ func TestPagesReferenceEmbeddedFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestStylesheetsReferenceEmbeddedFonts(t *testing.T) {
+	ref := regexp.MustCompile(`url\("/([A-Za-z0-9._/-]+\.woff2)"\)`)
+	styles, err := fs.Glob(FS, "*.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sheet := range styles {
+		raw, err := FS.ReadFile(sheet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range ref.FindAllStringSubmatch(string(raw), -1) {
+			if _, err := fs.Stat(FS, m[1]); err != nil {
+				t.Errorf("%s loads /%s, which is not embedded", sheet, m[1])
+			}
+		}
+	}
+}
