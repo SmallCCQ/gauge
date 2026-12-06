@@ -592,7 +592,7 @@
       }
       const st = stateForProviders(provs);
       if (!st) return { cls: '', label: 'Ready' };
-      if (st.status === 'ok') return { cls: 'is-ok', label: 'Live', dotOnly: true };
+      if (st.status === 'ok') return null;
       if (st.status === 'warning') return { cls: 'is-warn', label: 'Low' };
       if (st.status === 'running') return { cls: 'is-ink', label: 'Syncing' };
       return { cls: '', label: STATE_TEXT[st.status] || 'Ready' };
@@ -767,14 +767,14 @@
         }
 
         const isWide = wideFlags[idx];
-        const statusEl = pill.dotOnly
-          ? `<span class="sx-status-dot ${pill.cls}" title="${esc(pill.label)}" aria-label="${esc(pill.label)}"></span>`
-          : `<span class="sx-pill ${pill.cls}">${esc(pill.label)}</span>`;
+        const statusEl = pill
+          ? `<span class="sx-pill ${pill.cls}">${esc(pill.label)}</span>`
+          : '';
 
         const tipParts = [
           title,
           email || g.account_name || '',
-          [code.text, pill.label].filter(Boolean).join(' · '),
+          [code.text, pill && pill.label].filter(Boolean).join(' · '),
           issue ? issue.text : metric,
         ].filter(Boolean);
 
@@ -1036,9 +1036,10 @@
           : broken && activeTab !== 'config'
             ? `<button class="sx-health-fix is-${esc(r.status)}" type="button" data-detail-tab="config">${fixLabel}</button>`
             : `<span class="sx-health-time">${esc(r.status === 'running' ? 'Syncing' : when)}</span>`;
+        const dotEl = dotClass !== 'ok' ? `<span class="sx-dot ${esc(dotClass)}"></span>` : '';
         return `
           <div class="sx-health-line">
-            <span class="sx-dot ${esc(dotClass)}"></span>
+            ${dotEl}
             <span class="sx-health-name">${esc(name)}</span>
             ${right}
             ${healthMessage(r)}
