@@ -98,11 +98,11 @@
     ['dark', 'Dark', 'Obsidian'],
   ];
   const FONT_KEY = 'gauge-font';
-  const DEFAULT_FONT = 'avenir-next';
+  const DEFAULT_FONT = 'space-grotesk';
   const FONTS = [
-    ['space-grotesk', 'Space Grotesk', 'Geometric tech'],
+    ['space-grotesk', 'Space Grotesk', 'Default · geometric tech'],
     ['system', 'System', 'macOS SF Pro'],
-    ['avenir-next', 'Avenir Next', 'Default'],
+    ['avenir-next', 'Avenir Next', 'Humanist sans'],
   ];
   const FONT_IDS = new Set(FONTS.map(([id]) => id));
   const ICON_KEY = 'app_icon';

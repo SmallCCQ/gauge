@@ -16,9 +16,9 @@
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
 
   var fonts = ['space-grotesk', 'system', 'avenir-next'];
-  var storedFont = localStorage.getItem('gauge-font') || 'avenir-next';
+  var storedFont = localStorage.getItem('gauge-font') || 'space-grotesk';
   var forcedFont = params.get('font');
-  var font = fonts.includes(forcedFont) ? forcedFont : (fonts.includes(storedFont) ? storedFont : 'avenir-next');
+  var font = fonts.includes(forcedFont) ? forcedFont : (fonts.includes(storedFont) ? storedFont : 'space-grotesk');
   document.documentElement.dataset.font = font;
 })();
 </script>
