@@ -293,8 +293,31 @@ def fixture_proxy() -> dict:
     return {"config": {"setting": "", "url": "http://127.0.0.1:7890", "source": "system", "direct": False}}
 
 
-def fixture_update() -> dict:
-    """The /api/update shape: the running build, up to date."""
+def fixture_update(variant: str = "") -> dict:
+    """The /api/update shape.
+
+    Variants cover the states the Settings > About row has to render: an
+    available release (with the install button) and a staged one.
+    """
+    if variant == "update-avail":
+        return {"current": "0.9.10", "latest": "0.9.12", "available": True,
+                "state": "available", "progress": 0, "can_apply": True,
+                "release_url": "https://github.com/abcdlsj/gauge/releases/tag/v0.9.12",
+                "notes": "Menu bar icon refresh; seamless update button in Settings."}
+    if variant == "update-ready":
+        return {"current": "0.9.10", "latest": "0.9.12", "available": True,
+                "state": "ready_to_restart", "progress": 100, "can_apply": True,
+                "release_url": "https://github.com/abcdlsj/gauge/releases/tag/v0.9.12"}
+    if variant == "update-noapply":
+        # Installing outside a writable bundle dir: the row must fall back to the
+        # release page instead of a dead "Update" button.
+        return {"current": "0.9.10", "latest": "0.9.12", "available": True,
+                "state": "available", "progress": 0, "can_apply": False,
+                "release_url": "https://github.com/abcdlsj/gauge/releases/tag/v0.9.12"}
+    if variant == "update-progress":
+        return {"current": "0.9.10", "latest": "0.9.12", "available": True,
+                "state": "downloading", "progress": 42, "can_apply": True,
+                "release_url": "https://github.com/abcdlsj/gauge/releases/tag/v0.9.12"}
     return {"current": "0.4.0", "latest": "0.4.0", "available": False,
             "state": "idle", "progress": 0, "can_apply": False}
 
@@ -461,7 +484,7 @@ def api_fixture(variant: str = "") -> dict:
     return {
         "/api/overview": overview(),
         "/api/settings": settings(),
-        "/api/update": fixture_update(),
+        "/api/update": fixture_update(variant),
     }
 
 
@@ -522,7 +545,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             case "/api/settings":
                 self._send_json(fixture_settings())
             case "/api/update":
-                self._send_json(fixture_update())
+                self._send_json(fixture_update(variant))
             case "/api/proxy":
                 self._send_json(fixture_proxy())
             case "/icon/preview.html":
@@ -618,11 +641,12 @@ def crop_png_height(path: Path, target_h: int) -> None:
     path.write_bytes(b"".join(chunks))
 
 
-def popover_shot(httpd: socketserver.TCPServer, url: str, out: Path, scale: int = 2) -> None:
+def popover_shot(httpd: socketserver.TCPServer, url: str, out: Path, scale: int = 2,
+                 height: int = 780, crop: bool = True) -> None:
     httpd.reported_height = None
-    shot(url, out, 372, 780, scale)
+    shot(url, out, 372, height, scale)
     h = getattr(httpd, "reported_height", None)
-    if isinstance(h, int) and 140 <= h < 780:
+    if crop and isinstance(h, int) and 140 <= h < height:
         crop_png_height(out, h * scale)
 
 
@@ -704,6 +728,13 @@ def main() -> None:
         popover_shot(httpd, f"{base}/popover.html?settings=general/network&theme=light", OUT / "popover-settings-network.png")
         popover_shot(httpd, f"{base}/popover.html?settings=add/commandcode&theme=light", OUT / "popover-settings-add-instance.png")
         popover_shot(httpd, f"{base}/popover.html?settings=1&theme=light&fixture=fresh", OUT / "popover-settings-fresh.png")
+        # Tall frames: the About row sits below the fold of the real popover.
+        popover_shot(httpd, f"{base}/popover.html?settings=general&theme=light&fixture=update-avail",
+                     OUT / "popover-settings-update-available.png", height=2200, crop=False)
+        popover_shot(httpd, f"{base}/popover.html?settings=general&theme=dark&fixture=update-ready",
+                     OUT / "popover-settings-update-ready.png", height=2200, crop=False)
+        popover_shot(httpd, f"{base}/popover.html?settings=general&theme=light&fixture=update-noapply",
+                     OUT / "popover-settings-update-noapply.png", height=2200, crop=False)
         popover_shot(httpd, f"{base}/popover.html?settings=add&theme=light&fixture=fresh", OUT / "popover-settings-add-fresh.png")
         popover_shot(httpd, f"{base}/popover.html?settings=1&theme=light&fixture=google-only", OUT / "popover-settings-google-only.png")
         shot(f"{base}/icon/preview.html", OUT / "app-icon.png", 900, 1200)
@@ -727,6 +758,9 @@ def main() -> None:
         "popover-settings-network.png",
         "popover-settings-add-instance.png",
         "popover-settings-fresh.png",
+        "popover-settings-update-available.png",
+        "popover-settings-update-ready.png",
+        "popover-settings-update-noapply.png",
         "popover-settings-add-fresh.png",
         "popover-settings-google-only.png",
         "app-icon.png",

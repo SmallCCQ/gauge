@@ -602,6 +602,13 @@ const settingsUI = GaugeSettings.create({
     load();
     requestAnimationFrame(syncScrollDepth);
   },
+  onActivateUpdate() {
+    void activateUpdate();
+  },
+  onUpdateState(upd) {
+    updateState = upd;
+    renderUpdatePill(upd);
+  },
   onAdded() {
     // A source that was just added has cards on Home, nowhere else. The
     // collector that fills them runs after the callback answers, so Home is
@@ -947,6 +954,9 @@ async function pollUpdate() {
     const u = await api('/api/update');
     updateState = u;
     renderUpdatePill(u);
+    // Settings > About renders its own action for the same status; the header
+    // pill is display:none there, so keep both views on one snapshot.
+    if (u) settingsUI.setUpdateState(u);
 
     if (u && u.state === 'ready_to_restart' && !updateCommitting) {
       const withinWindow = updateClickedAt !== null && (Date.now() - updateClickedAt) <= SMART_AUTO_RESTART_WINDOW_MS;
@@ -1000,7 +1010,8 @@ async function restoreUpdateHandoff() {
   }
 }
 
-$('#update-pill')?.addEventListener('click', async () => {
+// Shared by the header pill and the Settings > About action button.
+async function activateUpdate() {
   const u = updateState;
   if (!u || updateCommitting) return;
   if (u.state === 'downloading' || u.state === 'verifying' || u.state === 'installing') return;
@@ -1027,11 +1038,16 @@ $('#update-pill')?.addEventListener('click', async () => {
     const next = await api('/api/update/apply', { method: 'POST' });
     updateState = next;
     renderUpdatePill(next);
+    settingsUI.setUpdateState(next);
     scheduleUpdatePoll(true);
   } catch (err) {
     updateClickedAt = null;
     toast(`Update failed: ${err.message}`);
   }
+}
+
+$('#update-pill')?.addEventListener('click', () => {
+  void activateUpdate();
 });
 
 paintThemeButton(currentTheme);

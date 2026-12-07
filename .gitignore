@@ -4,6 +4,8 @@ build/icon/*
 build/dist/
 build/dmg/
 build/screenshots/
+build/.chrome*/
+
 quota.db
 quota.db-*
 gauge.key

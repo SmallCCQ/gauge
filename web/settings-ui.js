@@ -140,7 +140,9 @@
     let sections = [];
     let overview = null;
     let appVersion = '';
-    let appUpdate = '';
+    // Full /api/update status object (not just the latest version string): the
+    // About row needs state/progress/can_apply to render the right action.
+    let appUpdate = null;
     let route = null;
     let navStack = [];
     let rootTab = 'accounts';
@@ -176,7 +178,7 @@
       sections = settings.sections || [];
       overview = ov;
       appVersion = (upd && upd.current) || '';
-      appUpdate = upd && upd.available ? String(upd.latest || '') : '';
+      appUpdate = upd || null;
     }
 
     const SESSION_GROUP = 'flow-colab';
@@ -921,16 +923,48 @@
           </div>`;
       }
 
+      const upd = appUpdate;
+      const updState = (upd && upd.state) || 'idle';
+      const updLatest = upd && upd.latest ? String(upd.latest) : '';
+      const updBusy = updState === 'downloading' || updState === 'verifying' || updState === 'installing';
+      const updReady = updState === 'ready_to_restart';
+      const updAvail = Boolean(upd && upd.available && updLatest);
+      const updPct = Math.max(0, Math.min(99, Number(upd && upd.progress) || 0));
+
+      let aboutHelp = 'Up to date';
+      if (updState === 'downloading') aboutHelp = `Downloading v${updLatest} (${updPct}%)…`;
+      else if (updState === 'verifying') aboutHelp = `Verifying v${updLatest}…`;
+      else if (updReady) aboutHelp = `v${updLatest} ready — restart to finish`;
+      else if (updState === 'installing') aboutHelp = `Restarting into v${updLatest}…`;
+      else if (updState === 'error' && upd && upd.error) aboutHelp = `Update failed: ${upd.error}`;
+      else if (updAvail) aboutHelp = `v${updLatest} available`;
+
+      // The popover header pill is display:none while settings are open, so this
+      // row must carry its own action or the user sees "available" with nothing
+      // to click.
+      let aboutAction;
+      if (updReady) {
+        aboutAction = '<button class="sx-btn sm primary" type="button" data-apply-update>Restart</button>';
+      } else if (updBusy) {
+        const busyLabel = updState === 'downloading' ? `Downloading ${updPct}%` : updState === 'verifying' ? 'Verifying…' : 'Restarting…';
+        aboutAction = `<button class="sx-btn sm" type="button" disabled>${busyLabel}</button>`;
+      } else if (updAvail) {
+        const label = updState === 'error' ? 'Retry' : (upd.can_apply ? 'Update' : 'Release page');
+        aboutAction = `<button class="sx-btn sm primary" type="button" data-apply-update>${esc(label)}</button>`;
+      } else {
+        aboutAction = `<button class="sx-btn sm" type="button" data-check-update${checkingUpdate ? ' disabled' : ''}>${checkingUpdate ? 'Checking…' : 'Check'}</button>`;
+      }
+
       const aboutCard = appVersion ? `
-        <div class="sx-card">
+        <div class="sx-card" data-about-card>
           <div class="sx-row">
             <span class="sx-badge"><img src="/mark.svg" width="16" height="16" alt="" /></span>
             <span class="sx-label">
               <b>Gauge</b>
-              <span class="sx-help">${esc(appUpdate ? `Release ${appUpdate} available` : 'Up to date')}</span>
+              <span class="sx-help">${esc(aboutHelp)}</span>
             </span>
             ${tag(appVersion)}
-            <button class="sx-btn sm" type="button" data-check-update${checkingUpdate ? ' disabled' : ''}>${checkingUpdate ? 'Checking…' : 'Check'}</button>
+            ${aboutAction}
           </div>
         </div>` : '';
 
@@ -2011,6 +2045,10 @@
         }
         return;
       }
+      if ('applyUpdate' in d) {
+        if (opts.onActivateUpdate) void opts.onActivateUpdate();
+        return;
+      }
       if ('checkUpdate' in d) {
         if (checkingUpdate) return;
         checkingUpdate = true;
@@ -2018,8 +2056,10 @@
         try {
           const upd = await api('/api/update/check', { method: 'POST' });
           appVersion = (upd && upd.current) || appVersion;
-          appUpdate = upd && upd.available ? String(upd.latest || '') : '';
-          toast(appUpdate ? `Release ${appUpdate} available` : 'Gauge is up to date');
+          appUpdate = upd || null;
+          if (opts.onUpdateState && upd) opts.onUpdateState(upd);
+          const available = upd && upd.available && upd.latest ? String(upd.latest) : '';
+          toast(available ? `Release ${available} available` : 'Gauge is up to date');
         } catch (err) {
           toast(err.message);
         } finally {
@@ -2298,11 +2338,21 @@
       await runtime.Browser.OpenURL(url);
     }
 
+    // Background poller (popover.js) pushes fresh /api/update snapshots here so
+    // the About row tracks download progress without the user re-clicking.
+    function setUpdateState(upd) {
+      if (!upd) return;
+      if (upd.current) appVersion = upd.current;
+      appUpdate = upd;
+      if (root.querySelector('[data-about-card]')) render();
+    }
+
     return {
       open,
       back,
       reload: reloadSection,
       refreshCurrent,
+      setUpdateState,
       current: () => serializeRoute(route),
       isBusy: () => Boolean(editing) || oauthInFlight > 0,
     };

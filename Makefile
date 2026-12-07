@@ -20,13 +20,20 @@ APKZIP  := $(DIST)/Gauge-$(SEMVER)-macos-universal.zip
 DMGROOT := build/dmg
 APKDMG  := $(DIST)/Gauge-$(SEMVER)-macos-universal.dmg
 
-.PHONY: test vet fmt tidy clean icons app run-app dist version-check dmg
+.PHONY: test vet fmt tidy clean icons app run-app dist version-check dmg e2e-update
 
 test:
 	go test ./...
 
 vet:
 	go vet ./...
+
+# Click-through check that Settings > About can actually install an update.
+# Needs Chrome; skipped automatically where it is not installed.
+e2e-update:
+	@test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+		&& python3 scripts/update_button_e2e.py \
+		|| echo "e2e-update: Chrome not installed, skipped"
 
 fmt:
 	gofmt -l -w .
