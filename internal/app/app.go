@@ -72,6 +72,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		providers.GCPMonitoring{},
 		providers.Colab{},
 		providers.GoogleFlow{},
+		providers.GeminiWeb{},
 		providers.CommandCode{},
 		providers.OpenDesign{},
 	}, cfg.Logger)

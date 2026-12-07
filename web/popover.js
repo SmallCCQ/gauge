@@ -208,7 +208,7 @@ function isStaleCard(sn) {
 }
 
 function isSessionProvider(provider) {
-  return provider === 'google-flow' || provider === 'colab';
+  return provider === 'google-flow' || provider === 'colab' || provider === 'gemini-web';
 }
 
 function isAutoCookiePause(sn, runs) {
@@ -329,7 +329,7 @@ const STATE_WORD = {
 const SETUP_META = {
   google: {
     tint: 'var(--gemini)',
-    desc: 'Antigravity, Flow & Colab',
+    desc: 'Antigravity, Flow, Colab & Gemini Web',
     icon: GaugeIcons.svg('google', 15),
   },
   commandcode: {

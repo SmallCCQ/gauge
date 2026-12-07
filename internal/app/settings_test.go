@@ -296,7 +296,7 @@ func TestProvidersToRefresh(t *testing.T) {
 		{
 			name:    "browser cookies switch",
 			changed: map[string]string{"browser_cookies": "off"},
-			want:    []string{"google-flow", "colab"},
+			want:    []string{"google-flow", "colab", "gemini-web"},
 		},
 		{
 			name:    "gcp project",

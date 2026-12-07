@@ -68,7 +68,7 @@
     google: {
       code: 'IDE',
       icon: GaugeIcons.svg('google', 16),
-      desc: 'Antigravity, Flow & Colab',
+      desc: 'Antigravity, Flow, Colab & Gemini Web',
     },
     commandcode: {
       code: '',
@@ -518,7 +518,7 @@
     function isAutoCookiePause(r) {
       return Boolean(
         r
-        && (r.provider === 'google-flow' || r.provider === 'colab')
+        && (r.provider === 'google-flow' || r.provider === 'colab' || r.provider === 'gemini-web')
         && r.status === 'expired_auth'
         && browserCookiesEnabled()
         && !/update the cookie/i.test(String(r.error || '')),
@@ -1403,11 +1403,11 @@
     function renderCookiesCard() {
       const fields = section('google').fields;
       const chromeSwitch = fields.find((f) => f.key === 'browser_cookies');
-      const cookieFields = fields.filter((f) => f.key === 'flow_cookie' || f.key === 'colab_cookie');
+      const cookieFields = fields.filter((f) => f.key === 'flow_cookie' || f.key === 'colab_cookie' || f.key === 'gemini_cookie');
       const chromeOn = chromeSwitch && chromeSwitch.value === 'chrome';
       return `
         <div class="sx-sec-bar">
-          <span class="sx-sec-title">Flow &amp; Colab cookies</span>
+          <span class="sx-sec-title">Flow, Colab &amp; Gemini Web cookies</span>
           ${chromeOn ? '<span class="sx-sec-meta">Chrome</span>' : ''}
         </div>
         <div class="sx-card">
@@ -1817,6 +1817,7 @@
         || key === 'browser_cookies'
         || key === 'flow_cookie'
         || key === 'colab_cookie'
+        || key === 'gemini_cookie'
         || key.startsWith('antigravity_refresh_token')
         || key.startsWith('commandcode_api_key')
         || key.startsWith('opendesign_control_key')

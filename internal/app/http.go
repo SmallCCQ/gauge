@@ -60,15 +60,17 @@ var settingSections = []sectionDef{
 	{
 		// ID matches the layout group (internal/engine/layout.go): one page per
 		// subscription. The UI titles it after the plan ("Google AI Ultra").
-		ID: "google", Title: "Google AI", Providers: []string{"antigravity", "google-flow", "colab"},
-		Summary: "Antigravity model quota, Flow credits and Colab compute units of the Google account.",
+		ID: "google", Title: "Google AI", Providers: []string{"antigravity", "google-flow", "colab", "gemini-web"},
+		Summary: "Antigravity model quota, Flow credits, Colab compute units and the Gemini web app's own quota pools of the Google account.",
 		Fields: []fieldDef{
-			{Key: "browser_cookies", Label: "Read cookies from Chrome", Kind: "switch", Options: []string{"chrome", "off"}, Default: "chrome", Help: "Flow and Colab reuse the Chrome sign-in. One keychain prompt."},
+			{Key: "browser_cookies", Label: "Read cookies from Chrome", Kind: "switch", Options: []string{"chrome", "off"}, Default: "chrome", Help: "Flow, Colab and Gemini Web reuse the Chrome sign-in. One keychain prompt."},
 			{Key: "flow_cookie", Label: "Flow cookie", Kind: "secret", Multiline: true, Placeholder: "SID=…; SAPISID=…", Sensitive: true, Optional: true},
 			{Key: "colab_cookie", Label: "Colab cookie", Kind: "secret", Multiline: true, Placeholder: "SID=…; HSID=…", Sensitive: true, Optional: true},
+			{Key: "gemini_cookie", Label: "Gemini Web cookie", Kind: "secret", Multiline: true, Placeholder: "SID=…; HSID=…", Sensitive: true, Optional: true},
 			interval("antigravity", "Antigravity", 5, 5),
 			interval("google-flow", "Flow", 30, 30),
 			interval("colab", "Colab", 30, 30),
+			interval("gemini-web", "Gemini Web", 30, 30),
 		},
 	},
 	{
@@ -454,6 +456,10 @@ func (a *Server) afterSettingsChange(ctx context.Context, changed map[string]str
 		_ = a.store.Delete(ctx, "flow_auth_state")
 		_ = a.store.Delete(ctx, "flow_cookie_fp")
 	}
+	if _, ok := changed["gemini_cookie"]; ok {
+		_ = a.store.Delete(ctx, "gemini_auth_state")
+		_ = a.store.Delete(ctx, "gemini_cookie_fp")
+	}
 	// A new route should be used by the next attempt, not fifteen seconds later.
 	if _, ok := changed[providers.ProxySetting]; ok && a.proxy != nil {
 		a.proxy.Invalidate()
@@ -482,8 +488,10 @@ func providersToRefresh(changed map[string]string) (targets []string, all bool) 
 			targets = append(targets, "google-flow")
 		case key == "colab_cookie":
 			targets = append(targets, "colab")
+		case key == "gemini_cookie":
+			targets = append(targets, "gemini-web")
 		case key == "browser_cookies":
-			targets = append(targets, "google-flow", "colab")
+			targets = append(targets, "google-flow", "colab", "gemini-web")
 		case key == "commandcode_api_key" || strings.HasPrefix(key, "commandcode_api_key_"):
 			targets = append(targets, "commandcode")
 		case key == "opendesign_control_key" || strings.HasPrefix(key, "opendesign_control_key_"):

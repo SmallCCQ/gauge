@@ -30,7 +30,7 @@ type groupDef struct {
 }
 
 var groupDefs = []groupDef{
-	{ID: "google", Title: "Google AI", Providers: []string{"antigravity", "google-flow", "colab"}},
+	{ID: "google", Title: "Google AI", Providers: []string{"antigravity", "google-flow", "colab", "gemini-web"}},
 	{ID: "commandcode", Title: "Command Code", Providers: []string{"commandcode"}},
 	{ID: "opendesign", Title: "Open Design", Providers: []string{"opendesign"}},
 	{ID: "gcp", Title: "Google Cloud", Providers: []string{"gcp-monitoring", "gcp-billing"}},
@@ -38,7 +38,7 @@ var groupDefs = []groupDef{
 
 // metricOrder puts a collector's cards in a sensible default order; cards not
 // listed follow in snapshot order.
-var metricOrder = []string{"gemini_models", "claude_models", "other_models", "plan", "balance", "credits"}
+var metricOrder = []string{"gemini_models", "claude_models", "other_models", "gemini_web", "plan", "balance", "credits"}
 
 // itemLabels name the cards that would be ambiguous once several collectors
 // share a group.
@@ -48,6 +48,7 @@ var itemLabels = map[string]string{
 	"antigravity/other_models":  "Antigravity · other models",
 	"google-flow/flow_credits":  "Flow credits",
 	"colab/compute_units":       "Colab compute units",
+	"gemini-web/gemini_web":     "Gemini Web",
 }
 
 // defaultHidden applies until the user picks: the catch-all model pool is
@@ -374,7 +375,7 @@ func (e *Engine) instanceGroupDefs(ctx context.Context, provider, title, baseKey
 const SessionGroupID = "flow-colab"
 
 // sessionProviders read the browser's Google session, not an OAuth sign-in.
-var sessionProviders = []string{"google-flow", "colab"}
+var sessionProviders = []string{"google-flow", "colab", "gemini-web"}
 
 // sessionOwners decides which group each browser-session provider joins: the
 // slot of the Google account its cookie belongs to, or 0 for a group of its
