@@ -96,6 +96,18 @@ const (
 	sourceIDEOffline = "ide_offline" // IDE closed and no Gauge sign-in
 )
 
+// cloudCodeFallbackSetting is the switch that gates slot 1's Cloud Code
+// fallback. Default on: on a machine without the IDE (such as a Mac trial
+// install) the Cloud Code sign-in is the only source. Turn it off where the
+// IDE is the intended source and a silent remote read is not wanted. Extra
+// accounts (slots 2 and 3) exist only through the sign-in, so they are not
+// gated by this switch.
+const cloudCodeFallbackSetting = "antigravity_cloud_code_fallback"
+
+func cloudCodeFallbackEnabled(ctx context.Context, d *Deps) bool {
+	return d.SettingDefault(ctx, cloudCodeFallbackSetting, "on") != "off"
+}
+
 // Collect reads slot 1 from the running IDE whenever it answers; the Cloud Code
 // API is the fallback for that account. Slots 2 and 3 exist only through
 // Gauge's sign-in, so they always use the Cloud Code API.
@@ -215,7 +227,7 @@ func collectPrimary(ctx context.Context, d *Deps, local localReading, ideUp bool
 		// the same account; otherwise its numbers would sit under the IDE's name.
 		sameAccount := signedIn && who.Email != "" && strings.EqualFold(who.Email, account.Email)
 		var remoteErr error
-		if sameAccount {
+		if sameAccount && cloudCodeFallbackEnabled(ctx, d) {
 			models, pools, info, err := collectRemote(ctx, d, local.labels, SourceAntigravity)
 			if err == nil {
 				if account.TierID == "" {
@@ -228,14 +240,19 @@ func collectPrimary(ctx context.Context, d *Deps, local localReading, ideUp bool
 			remoteErr = err
 			account.AuthExpired = errors.Is(err, ErrExpiredAuth)
 			d.Log.Printf("antigravity: account 1: Cloud Code fallback failed: %v", err)
-		} else if signedIn {
+		} else if signedIn && !sameAccount {
 			d.Log.Printf("antigravity: account 1: Gauge is signed in as %q, the IDE as %q; not mixing them",
 				who.Email, account.Email)
+		} else if sameAccount {
+			d.Log.Printf("antigravity: account 1: Cloud Code fallback is off; keeping the IDE's stale reading")
 		}
 		_ = d.Store.Set(ctx, "antigravity_source", sourceLocalIDE)
 		if len(local.pools) > 0 {
 			if remoteErr != nil {
 				return account, nil, fmt.Errorf("the IDE returned stale quota for %s and Cloud Code fallback failed: %w", account.Email, remoteErr)
+			}
+			if !cloudCodeFallbackEnabled(ctx, d) {
+				return account, nil, fmt.Errorf("the IDE returned stale quota for %s (reset time already passed); Cloud Code fallback is off, so re-open the IDE or turn the fallback back on in Settings", account.Email)
 			}
 			return account, nil, fmt.Errorf("the IDE returned stale quota for %s (reset time already passed); re-open or sign in to the IDE, or sign in with Google in Gauge", account.Email)
 		}
@@ -257,6 +274,10 @@ func collectPrimary(ctx context.Context, d *Deps, local localReading, ideUp bool
 	// Gauge's sign-in names its own account, which need not be the one the IDE
 	// last used; with no answer from userinfo it stays unnamed.
 	account := stamp(who, last.Email)
+	if !cloudCodeFallbackEnabled(ctx, d) {
+		_ = d.Store.Set(ctx, "antigravity_source", sourceIDEOffline)
+		return account, nil, fmt.Errorf("%w: %s", ErrNotConfigured, IDEOfflineHint)
+	}
 	_ = d.Store.Set(ctx, "antigravity_source", sourceCloudAPI)
 	models, pools, info, err := collectRemote(ctx, d, nil, SourceAntigravity)
 	if err != nil {

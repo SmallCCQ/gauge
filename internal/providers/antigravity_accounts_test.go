@@ -99,6 +99,40 @@ func TestIDEClosedNamesTheSignedInAccount(t *testing.T) {
 	}
 }
 
+// TestCloudCodeFallbackOffSkipsRemote covers the fork's switch: with the
+// fallback off, an IDE-closed slot 1 never touches the Cloud Code API even
+// though Gauge holds a sign-in for the account.
+func TestCloudCodeFallbackOffSkipsRemote(t *testing.T) {
+	ctx := context.Background()
+	d := newTestDeps(t)
+	noIDE(t)
+	quotaCalls := fakeGoogle(t, map[string]string{"rt1": "oauth@x"})
+	d.rememberIDEAccount(ctx, lastSeen("ide@x"))
+	_ = d.Store.Set(ctx, "antigravity_refresh_token", "rt1")
+	_ = d.Store.Set(ctx, "antigravity_cloud_code_fallback", "off")
+
+	_, err := (Antigravity{}).Collect(ctx, d)
+	if !errors.Is(err, ErrNotConfigured) || !strings.Contains(err.Error(), "not running") {
+		t.Fatalf("err = %v, want a not-running hint", err)
+	}
+	if got := quotaCalls.Load(); got != 0 {
+		t.Fatalf("quota calls = %d, want 0 with the fallback off", got)
+	}
+	if src := d.Setting(ctx, "antigravity_source"); src != sourceIDEOffline {
+		t.Fatalf("source = %q, want %q", src, sourceIDEOffline)
+	}
+
+	// Control: the same setup with the fallback on reads through the sign-in.
+	_ = d.Store.Set(ctx, "antigravity_cloud_code_fallback", "on")
+	snaps, err := (Antigravity{}).Collect(ctx, d)
+	if err != nil || len(snaps) == 0 {
+		t.Fatalf("Collect = %d snaps, %v", len(snaps), err)
+	}
+	if got := quotaCalls.Load(); got != 1 {
+		t.Fatalf("quota calls = %d, want 1 with the fallback on", got)
+	}
+}
+
 // TestServiceAccountStaysOnGCP is the regression for gcp_sa_json replacing
 // the Antigravity credentials.
 func TestServiceAccountStaysOnGCP(t *testing.T) {

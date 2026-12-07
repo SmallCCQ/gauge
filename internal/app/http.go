@@ -67,6 +67,7 @@ var settingSections = []sectionDef{
 			{Key: "flow_cookie", Label: "Flow cookie", Kind: "secret", Multiline: true, Placeholder: "SID=…; SAPISID=…", Sensitive: true, Optional: true},
 			{Key: "colab_cookie", Label: "Colab cookie", Kind: "secret", Multiline: true, Placeholder: "SID=…; HSID=…", Sensitive: true, Optional: true},
 			interval("antigravity", "Antigravity", 5, 5),
+			{Key: "antigravity_cloud_code_fallback", Label: "Cloud Code fallback", Kind: "switch", Options: []string{"on", "off"}, Default: "on", Help: "Slot 1 only: when the IDE gives no fresh pools, read them through Gauge's own Google sign-in instead. Off keeps slot 1 on the local IDE only. Extra accounts always use the sign-in."},
 			interval("google-flow", "Flow", 30, 30),
 			interval("colab", "Colab", 30, 30),
 		},
@@ -477,6 +478,8 @@ func providersToRefresh(changed map[string]string) (targets []string, all bool) 
 		case key == providers.ProxySetting:
 			return nil, true
 		case key == "antigravity_refresh_token" || strings.HasPrefix(key, "antigravity_refresh_token_"):
+			targets = append(targets, "antigravity")
+		case key == "antigravity_cloud_code_fallback":
 			targets = append(targets, "antigravity")
 		case key == "flow_cookie":
 			targets = append(targets, "google-flow")
