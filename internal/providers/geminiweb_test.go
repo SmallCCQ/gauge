@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -79,6 +80,108 @@ func TestParseGeminiUsagePageMissingData(t *testing.T) {
 	if _, err := parseGeminiUsagePage([]byte(oneBucket)); err == nil {
 		t.Fatal("expected an error when the weekly bucket is missing")
 	}
+}
+
+// relayPreloadBlock renders one data-bg3-relay-preload script block the way
+// the real page does: a JSON object whose events carry chunk strings.
+func relayPreloadBlock(t *testing.T, chunks ...string) string {
+	t.Helper()
+	events := make([]any, 0, len(chunks)+1)
+	for _, c := range chunks {
+		events = append(events, map[string]any{"id": "usage:0", "kind": "chunk", "chunk": c})
+	}
+	events = append(events, map[string]any{"id": "usage:0", "kind": "complete"})
+	raw, err := json.Marshal(map[string]any{"events": events})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `<script type="application/json" data-bg3-relay-preload nonce="test">` + string(raw) + `</script>`
+}
+
+// The streamed Relay shape a real Ultra account's usage page serves: the
+// preload chunks are fragments of one JSON array (the first opens it, the
+// last is the closing "]"), the buckets sit in a pools array keyed by
+// poolType with reset times under gxu.windowRefreshesAt, and a second,
+// incomplete getUsageInfo (pools without percentageUsed or gxu) rides along
+// under if_extra_usage_enabled and must not win.
+func relayStreamUsageFixture(t *testing.T) string {
+	t.Helper()
+	complete := `{"subscriptionTier":"TIER2","pools":[` +
+		`{"poolType":"GXU_FIVE_HOURLY","percentageUsed":0.0,"remainingCredits":"48000","gxu":{"windowRefreshesAt":"2026-12-07T19:21:52.907888Z"}},` +
+		`{"poolType":"GXU_WEEKLY","percentageUsed":0.0,"remainingCredits":"967680","gxu":{"windowRefreshesAt":"2026-12-13T14:21:52.907950Z"}}` +
+		`],"useOverageAiCredits":false,"advancedSettings":null}`
+	incomplete := `{"useOverageAiCredits":false,"advancedSettings":null,"pools":[` +
+		`{"poolType":"GXU_FIVE_HOURLY","remainingCredits":"48000"},` +
+		`{"poolType":"GXU_WEEKLY","remainingCredits":"967680"}]}`
+	first := `[{"data":{"viewer":{"if_can_see_usage_limits":{` +
+		`"rpcs":{"getUsageInfo":` + complete + `,"id":"ViewerRpcs__viewer_rpcs_v1"},` +
+		`"if_extra_usage_enabled":{"__typename":"Viewer","rpcs":{"getUsageInfo":` + incomplete + `,"id":"ViewerRpcs__viewer_rpcs_v1"}}` +
+		`}}},"path":[]}`
+	second := `,{"data":{"__typename":"ViewerRpcs","getG1Interventions":{"interventionEntries":[]}},"path":["viewer","__defer__:0"]}`
+	return `<!DOCTYPE html><html><head>` +
+		`<script type="application/json" data-bg3-relay-preload nonce="test">{"expected":[{"id":"usage:0","querySignature":"x"}]}</script>` +
+		relayPreloadBlock(t, first) +
+		relayPreloadBlock(t, second, "]") +
+		`</head><body><div>Usage limits</div></body></html>`
+}
+
+func checkRelayStreamUsage(t *testing.T, usage geminiUsage) {
+	t.Helper()
+	if usage.Tier != "TIER2" {
+		t.Fatalf("tier = %q, want TIER2", usage.Tier)
+	}
+	if usage.FiveHour.PercentageUsed != 0 {
+		t.Fatalf("5-hour percentageUsed = %v, want 0", usage.FiveHour.PercentageUsed)
+	}
+	if got := usage.FiveHour.RemainingPct(); got != 100 {
+		t.Fatalf("5-hour remaining = %v, want 100", got)
+	}
+	if usage.FiveHour.RemainingCredits != "48000" {
+		t.Fatalf("5-hour credits = %q, want 48000", usage.FiveHour.RemainingCredits)
+	}
+	wantFive := time.Date(2026, 12, 7, 19, 21, 52, 907888000, time.UTC)
+	if usage.FiveHour.ResetAt == nil || !usage.FiveHour.ResetAt.Equal(wantFive) {
+		t.Fatalf("5-hour reset = %v, want %v", usage.FiveHour.ResetAt, wantFive)
+	}
+	if usage.Weekly.PercentageUsed != 0 {
+		t.Fatalf("weekly percentageUsed = %v, want 0", usage.Weekly.PercentageUsed)
+	}
+	if got := usage.Weekly.RemainingPct(); got != 100 {
+		t.Fatalf("weekly remaining = %v, want 100", got)
+	}
+	if usage.Weekly.RemainingCredits != "967680" {
+		t.Fatalf("weekly credits = %q, want 967680", usage.Weekly.RemainingCredits)
+	}
+	wantWeek := time.Date(2026, 12, 13, 14, 21, 52, 907950000, time.UTC)
+	if usage.Weekly.ResetAt == nil || !usage.Weekly.ResetAt.Equal(wantWeek) {
+		t.Fatalf("weekly reset = %v, want %v", usage.Weekly.ResetAt, wantWeek)
+	}
+}
+
+func TestParseGeminiUsagePageRelayStream(t *testing.T) {
+	usage, err := parseGeminiUsagePage([]byte(relayStreamUsageFixture(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRelayStreamUsage(t, usage)
+}
+
+// The full captured page from a real account, when present, must parse end
+// to end; this is the regression test for the layout that defeated the
+// previous parser.
+func TestParseGeminiUsagePageRealSample(t *testing.T) {
+	raw, err := os.ReadFile("/tmp/geminiweb-dump.html")
+	if err != nil {
+		if os.IsNotExist(err) {
+			t.Skip("real usage page sample not present")
+		}
+		t.Fatal(err)
+	}
+	usage, err := parseGeminiUsagePage(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkRelayStreamUsage(t, usage)
 }
 
 func TestGeminiWebUnconfiguredWithoutCookie(t *testing.T) {

@@ -228,16 +228,24 @@ func (b geminiBucket) RemainingPct() float64 {
 }
 
 // parseGeminiUsagePage extracts getUsageInfo from the usage page HTML. The
-// page embeds it in a data-bg3-relay-preload blob; the extraction tolerates
-// the blob being a JSON array, a nested JSON string, or escaped text, and
+// page embeds it in the Relay preload stream (see
+// usageInfoFromRelayPreload); older extraction strategies stay as fallbacks
+// in case the frontend reshuffles how the payload is delivered. Every path
 // fails with a plain error (never a panic) when the layout has moved.
 func parseGeminiUsagePage(body []byte) (geminiUsage, error) {
 	text := string(body)
-	info := findUsageInfoInText(text)
+	info := usageInfoFromRelayPreload(text)
+	if info == nil {
+		info = findUsageInfoInText(text)
+	}
 	if info == nil && strings.Contains(text, `\"`) {
 		// The preload may sit inside another JSON string, with its quotes
 		// escaped; retry on the unescaped text.
-		info = findUsageInfoInText(strings.ReplaceAll(text, `\"`, `"`))
+		unescaped := strings.ReplaceAll(text, `\"`, `"`)
+		info = usageInfoFromRelayPreload(unescaped)
+		if info == nil {
+			info = findUsageInfoInText(unescaped)
+		}
 	}
 	if info == nil {
 		return geminiUsage{}, fmt.Errorf("gemini-web: getUsageInfo not found in usage page (signed out or layout changed)")
@@ -257,6 +265,138 @@ func parseGeminiUsagePage(body []byte) (geminiUsage, error) {
 	out.FiveHour = *five
 	out.Weekly = *week
 	return out, nil
+}
+
+// usageInfoFromRelayPreload decodes the page's Relay preload stream and
+// returns its getUsageInfo object. Each data-bg3-relay-preload block is JSON
+// ({"events":[{"kind":"chunk","chunk":"..."}, ...]}) and the chunk strings
+// are fragments of a single streamed JSON array: the first opens the array,
+// each later one adds an element (hence the leading comma on most of them)
+// and the last closes it, so the primary decode joins them back together.
+// Each chunk is also tried on its own, leading comma dropped, in case the
+// framing changes. The page carries more than one getUsageInfo — the
+// extra-usage variant's pools omit percentageUsed and the reset times — so
+// a candidate whose pools report percentageUsed wins over an incomplete
+// one. The winning object's buckets live in its pools array, keyed by
+// poolType, with reset times under each pool's gxu.windowRefreshesAt.
+func usageInfoFromRelayPreload(text string) map[string]any {
+	chunks := relayPreloadChunks(text)
+	if len(chunks) == 0 {
+		return nil
+	}
+	var candidates []map[string]any
+	if joined := strings.Join(chunks, ""); strings.Contains(joined, "getUsageInfo") {
+		var v any
+		if json.Unmarshal([]byte(joined), &v) == nil {
+			collectUsageInfoCandidates(v, &candidates, 0)
+		}
+	}
+	for _, chunk := range chunks {
+		s := strings.TrimPrefix(chunk, ",")
+		if !strings.Contains(s, "getUsageInfo") {
+			continue
+		}
+		var v any
+		if json.Unmarshal([]byte(s), &v) == nil {
+			collectUsageInfoCandidates(v, &candidates, 0)
+		}
+	}
+	for _, info := range candidates {
+		if usageInfoComplete(info) {
+			return info
+		}
+	}
+	if len(candidates) > 0 {
+		return candidates[0]
+	}
+	return nil
+}
+
+// relayPreloadChunks returns the chunk strings of every
+// data-bg3-relay-preload block on the page, in document order. Blocks
+// without events (the "expected" manifest) contribute nothing.
+func relayPreloadChunks(text string) []string {
+	var chunks []string
+	rest := text
+	for {
+		idx := strings.Index(rest, "data-bg3-relay-preload")
+		if idx < 0 {
+			return chunks
+		}
+		rest = rest[idx+len("data-bg3-relay-preload"):]
+		gt := strings.IndexByte(rest, '>')
+		if gt < 0 {
+			return chunks
+		}
+		rest = rest[gt+1:]
+		end := strings.Index(rest, "</script>")
+		if end < 0 {
+			return chunks
+		}
+		block := rest[:end]
+		rest = rest[end+len("</script>"):]
+		var payload struct {
+			Events []struct {
+				Chunk string `json:"chunk"`
+			} `json:"events"`
+		}
+		if json.Unmarshal([]byte(block), &payload) != nil {
+			continue
+		}
+		for _, ev := range payload.Events {
+			if ev.Chunk != "" {
+				chunks = append(chunks, ev.Chunk)
+			}
+		}
+	}
+}
+
+// usageInfoComplete reports whether the candidate's pools carry real
+// readings: the extra-usage getUsageInfo lists pools with remainingCredits
+// only, so a pool with percentageUsed marks the full usage payload.
+func usageInfoComplete(info map[string]any) bool {
+	pools, ok := info["pools"].([]any)
+	if !ok {
+		return false
+	}
+	for _, raw := range pools {
+		if pm, ok := raw.(map[string]any); ok {
+			if _, ok := pm["percentageUsed"]; ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// collectUsageInfoCandidates appends every getUsageInfo object found in a
+// decoded JSON value, descending into strings that are themselves JSON.
+func collectUsageInfoCandidates(v any, out *[]map[string]any, depth int) {
+	if depth > 16 {
+		return
+	}
+	switch t := v.(type) {
+	case map[string]any:
+		if raw, ok := t["getUsageInfo"]; ok {
+			if info, ok := raw.(map[string]any); ok {
+				*out = append(*out, info)
+			}
+		}
+		for _, val := range t {
+			collectUsageInfoCandidates(val, out, depth+1)
+		}
+	case []any:
+		for _, val := range t {
+			collectUsageInfoCandidates(val, out, depth+1)
+		}
+	case string:
+		if strings.Contains(t, "getUsageInfo") {
+			var inner any
+			if json.Unmarshal([]byte(t), &inner) == nil {
+				collectUsageInfoCandidates(inner, out, depth+1)
+			}
+		}
+	}
 }
 
 // findUsageInfoInText locates the getUsageInfo object in page text: first via
@@ -399,7 +539,7 @@ var bucketIDs = []string{"GXU_FIVE_HOURLY", "GXU_WEEKLY"}
 
 // collectGeminiBuckets walks the getUsageInfo value and records every object
 // that names a bucket, either as a key ("GXU_WEEKLY": {...}) or through an
-// identifier field ("type": "GXU_WEEKLY", ...).
+// identifier field ("poolType": "GXU_WEEKLY", ... in the pools array).
 func collectGeminiBuckets(v any, out map[string]*geminiBucket, depth int) {
 	if depth > 12 {
 		return
@@ -431,8 +571,9 @@ func collectGeminiBuckets(v any, out map[string]*geminiBucket, depth int) {
 }
 
 // geminiBucketID returns the bucket an object identifies itself as, if any.
+// The web app's pools name themselves through poolType.
 func geminiBucketID(m map[string]any) string {
-	for _, key := range []string{"type", "bucket", "bucketType", "name", "id", "window", "kind"} {
+	for _, key := range []string{"poolType", "type", "bucket", "bucketType", "name", "id", "window", "kind"} {
 		if s, ok := m[key].(string); ok {
 			for _, id := range bucketIDs {
 				if s == id {
@@ -465,6 +606,20 @@ func parseGeminiBucket(m map[string]any) (*geminiBucket, bool) {
 			if ts := geminiTimeField(raw); ts != nil {
 				b.ResetAt = ts
 				break
+			}
+		}
+	}
+	if b.ResetAt == nil {
+		// The web pools keep the reset time one level down, in the pool's
+		// gxu object, not on the pool itself.
+		if gxu, ok := m["gxu"].(map[string]any); ok {
+			for _, key := range []string{"windowRefreshesAt", "windowResetsAt", "refreshesAt", "resetsAt"} {
+				if raw, ok := gxu[key]; ok {
+					if ts := geminiTimeField(raw); ts != nil {
+						b.ResetAt = ts
+						break
+					}
+				}
 			}
 		}
 	}
