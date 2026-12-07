@@ -20,7 +20,7 @@ APKZIP  := $(DIST)/Gauge-$(SEMVER)-macos-universal.zip
 DMGROOT := build/dmg
 APKDMG  := $(DIST)/Gauge-$(SEMVER)-macos-universal.dmg
 
-.PHONY: test vet fmt tidy clean icons app run-app dist version-check dmg e2e-update
+.PHONY: test vet fmt tidy clean icons app run-app dist version-check dmg e2e-update e2e-font
 
 test:
 	go test ./...
@@ -34,6 +34,13 @@ e2e-update:
 	@test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
 		&& python3 scripts/update_button_e2e.py \
 		|| echo "e2e-update: Chrome not installed, skipped"
+
+# Boot preferences must run under the app's strict CSP; an inline <script> is
+# dropped by the webview and every launch silently falls back to the CSS font.
+e2e-font:
+	@test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+		&& python3 scripts/boot_font_e2e.py \
+		|| echo "e2e-font: Chrome not installed, skipped"
 
 fmt:
 	gofmt -l -w .

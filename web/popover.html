@@ -5,23 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light dark" />
 <title>Gauge</title>
-<script>
-// Read the theme and font before the stylesheets paint, so the popover never
-// flashes the wrong palette or typeface. popover.js owns the rest of the cycle.
-(function () {
-  var params = new URLSearchParams(location.search);
-  var stored = localStorage.getItem('gauge-theme') || 'auto';
-  var forced = params.get('theme');
-  var theme = ['auto', 'light', 'dark'].includes(forced) ? forced : stored;
-  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
-
-  var fonts = ['space-grotesk', 'system', 'avenir-next'];
-  var storedFont = localStorage.getItem('gauge-font') || 'space-grotesk';
-  var forcedFont = params.get('font');
-  var font = fonts.includes(forcedFont) ? forcedFont : (fonts.includes(storedFont) ? storedFont : 'space-grotesk');
-  document.documentElement.dataset.font = font;
-})();
-</script>
+<!-- Theme + font boot preferences; external file because the CSP forbids inline script. -->
+<script src="/boot.js"></script>
 <link rel="stylesheet" href="/app.css" />
 <link rel="stylesheet" href="/popover.css" />
 <link rel="stylesheet" href="/settings-ui.css" />

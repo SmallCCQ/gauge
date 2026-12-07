@@ -46,3 +46,26 @@ func TestStylesheetsReferenceEmbeddedFonts(t *testing.T) {
 		}
 	}
 }
+
+// TestPagesHaveNoInlineScript guards the CSP: securityHeaders() sends
+// `default-src 'self'` with no 'unsafe-inline', so an inline <script> in a page
+// is dropped by the webview at runtime while still passing every other test.
+// Boot preferences therefore live in boot.js.
+func TestPagesHaveNoInlineScript(t *testing.T) {
+	inline := regexp.MustCompile(`<script(?:\s[^>]*)?>`)
+	pages, err := fs.Glob(FS, "*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range pages {
+		raw, err := FS.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range inline.FindAllString(string(raw), -1) {
+			if !regexp.MustCompile(`\ssrc=`).MatchString(m) {
+				t.Errorf("%s has an inline <script> (%s) that the CSP blocks; use an external file", page, m)
+			}
+		}
+	}
+}

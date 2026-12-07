@@ -17,7 +17,7 @@
   --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text",
     "PingFang SC", "Helvetica Neue", sans-serif;
 
-  --font-sans: var(--font-avenir-next);
+  --font-sans: var(--font-space-grotesk);
 
   --bg: #f7f7f4;
   --surface: #ffffff;
