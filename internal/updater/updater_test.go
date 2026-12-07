@@ -13,11 +13,21 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 )
+
+// requireSelfUpdate skips the install-path tests on platforms where the app has no
+// self-update staging (only darwin ships apply_darwin.go; apply_other.go never stages).
+func requireSelfUpdate(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "darwin" {
+		t.Skip("self-update staging is unavailable on " + runtime.GOOS)
+	}
+}
 
 func testKeyPair(t *testing.T) (ed25519.PublicKey, ed25519.PrivateKey, string) {
 	t.Helper()
@@ -141,6 +151,7 @@ func TestValidateDownloadURL(t *testing.T) {
 }
 
 func TestCheckSignedManifestAndETag(t *testing.T) {
+	requireSelfUpdate(t)
 	_, priv, pubB64 := testKeyPair(t)
 
 	manifestBytes, manifestSig := makeSignedManifest(t, priv, releaseManifest{
@@ -302,6 +313,7 @@ func TestCheckUpToDate(t *testing.T) {
 }
 
 func TestApplyTwoPhaseReadyToRestartAndCommitRestart(t *testing.T) {
+	requireSelfUpdate(t)
 	_, priv, pubB64 := testKeyPair(t)
 
 	zipBytes := []byte("fake-signed-zip-archive-payload-for-gauge-test")
@@ -455,6 +467,7 @@ func TestApplyTwoPhaseReadyToRestartAndCommitRestart(t *testing.T) {
 }
 
 func TestApplyRejectsTamperedChecksumSizeAndSignature(t *testing.T) {
+	requireSelfUpdate(t)
 	_, priv, pubB64 := testKeyPair(t)
 	zipBytes := []byte("genuine-archive-content")
 	sum := sha256.Sum256(zipBytes)
