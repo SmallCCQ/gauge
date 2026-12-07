@@ -1377,8 +1377,11 @@ textarea.sx-input {
 }
 .sx-health-time {
   margin-left: auto;
-  font-family: var(--sx-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
   font-size: 10.5px;
+  letter-spacing: 0.01em;
   color: var(--sx-ink-3);
 }
 .sx-health-fix {
