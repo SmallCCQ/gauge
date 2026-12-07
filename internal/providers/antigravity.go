@@ -239,9 +239,6 @@ func collectPrimary(ctx context.Context, d *Deps, local localReading, ideUp bool
 			}
 			return account, nil, fmt.Errorf("the IDE returned stale quota for %s (reset time already passed); re-open or sign in to the IDE, or sign in with Google in Gauge", account.Email)
 		}
-		if card, ok := otherCard(local.credits, nil); ok {
-			return account, []model.Snapshot{card}, nil
-		}
 		if remoteErr != nil {
 			return account, nil, remoteErr
 		}
@@ -723,16 +720,18 @@ func familyOf(metric string) string {
 
 // mergeFamilies turns per-model rows into one card per family. Models of a
 // family share a pool, so the card carries the pool windows (5-hour, weekly)
-// and shows the lowest reading among them.
+// and shows the lowest reading among them. Models outside the tracked
+// families, and the prompt/flow credit pools, are deliberately not surfaced:
+// the catch-all "Other models" card they used to ride on was removed at the
+// user's request, so the credits argument is accepted for call-site
+// compatibility and ignored.
 func mergeFamilies(models []model.Snapshot, pools []poolSeries, credits []model.Series) []model.Snapshot {
+	_ = credits
 	byFamily := map[string][]model.Snapshot{}
-	var others []model.Snapshot
 	for _, sn := range models {
 		switch fam := familyOf(sn.Metric); fam {
-		case "":
+		case "", "other":
 			continue
-		case "other":
-			others = append(others, sn)
 		default:
 			byFamily[fam] = append(byFamily[fam], sn)
 		}
@@ -761,14 +760,14 @@ func mergeFamilies(models []model.Snapshot, pools []poolSeries, credits []model.
 		out = append(out, card)
 	}
 
-	if card, ok := otherCard(credits, others); ok {
-		out = append(out, card)
-	}
 	return out
 }
 
 // otherCard gathers everything the panel does not track closely: the two credit
-// pools and the remaining catalogue models.
+// pools and the remaining catalogue models. It is retained for reference but
+// no longer wired into any collection path: the user asked for the "Other
+// models" card not to be shown, so no snapshot with metric other_models is
+// produced anymore.
 func otherCard(credits []model.Series, models []model.Snapshot) (model.Snapshot, bool) {
 	series := append([]model.Series{}, credits...)
 	if len(models) > 0 {

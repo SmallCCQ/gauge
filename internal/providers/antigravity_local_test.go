@@ -130,6 +130,11 @@ func TestAntigravityPrefersLocalIDEOverRemote(t *testing.T) {
 	if len(snaps) < 2 {
 		t.Fatalf("expected family snapshots from local IDE, got %d", len(snaps))
 	}
+	for _, sn := range snaps {
+		if sn.Metric == "other_models" {
+			t.Fatalf("other_models card still produced from local IDE credits: %+v", sn)
+		}
+	}
 	if src := d.Setting(ctx, "antigravity_source"); src != "local_ide" {
 		t.Fatalf("antigravity_source = %q, want local_ide", src)
 	}

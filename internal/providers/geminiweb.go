@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -88,7 +90,10 @@ func (GeminiWeb) Collect(ctx context.Context, d *Deps) ([]model.Snapshot, error)
 
 	usage, err := parseGeminiUsagePage(body)
 	if err != nil {
-		return nil, err
+		// Keep the raw page so a layout change can be diagnosed from the
+		// actual response instead of guessed at from the error alone.
+		dumpGeminiWebResponse(d, body)
+		return nil, fmt.Errorf("%w: status %d, %d bytes", err, resp.StatusCode, len(body))
 	}
 
 	series := []model.Series{
@@ -133,6 +138,40 @@ func (GeminiWeb) Collect(ctx context.Context, d *Deps) ([]model.Snapshot, error)
 	}}
 	d.tagSession(ctx, "gemini-web", cookie, out)
 	return out, nil
+}
+
+// geminiWebDumpFileName is where the body of a usage page that failed to
+// parse is kept, so the real response can be inspected when Google moves
+// the layout again.
+const geminiWebDumpFileName = "geminiweb-last-response.html"
+
+// geminiWebDumpPath resolves the dump location: the Gauge data directory
+// (the same os.UserConfigDir()/Gauge the app keeps quota.db in), falling
+// back to the temp dir when no config dir is available. A var so tests can
+// redirect it.
+var geminiWebDumpPath = func() string {
+	if dir, err := os.UserConfigDir(); err == nil && dir != "" {
+		return filepath.Join(dir, "Gauge", geminiWebDumpFileName)
+	}
+	return filepath.Join(os.TempDir(), geminiWebDumpFileName)
+}
+
+// dumpGeminiWebResponse writes a failed response body to the dump file
+// (0600, overwritten). A dump failure is only logged; it never masks the
+// parse error that triggered it.
+func dumpGeminiWebResponse(d *Deps, body []byte) {
+	path := geminiWebDumpPath()
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		if d != nil && d.Log != nil {
+			d.Log.Printf("gemini-web: prepare dump dir for %s: %v", path, err)
+		}
+		return
+	}
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		if d != nil && d.Log != nil {
+			d.Log.Printf("gemini-web: dump failed response to %s: %v", path, err)
+		}
+	}
 }
 
 // HasFreshCredentials reports whether a paused Gemini Web session now sees a

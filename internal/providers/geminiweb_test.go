@@ -3,8 +3,11 @@ package providers
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -135,6 +138,51 @@ func TestGeminiWebCollect(t *testing.T) {
 	}
 	if !strings.Contains(sn.Note, "48000") || !strings.Contains(sn.Note, "967680") || !strings.Contains(sn.Note, "TIER2") {
 		t.Fatalf("note lost credits or tier: %q", sn.Note)
+	}
+}
+
+// A page that no longer parses must leave its raw body in the dump file so
+// the real layout can be inspected, and the error must carry the status and
+// body size as first diagnostic clues.
+func TestGeminiWebDumpsFailedResponse(t *testing.T) {
+	ctx := context.Background()
+	d := newTestDeps(t)
+
+	dump := filepath.Join(t.TempDir(), "geminiweb-last-response.html")
+	origPath := geminiWebDumpPath
+	geminiWebDumpPath = func() string { return dump }
+	t.Cleanup(func() { geminiWebDumpPath = origPath })
+
+	body := `<html><body><div>Usage limits moved</div></body></html>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	_ = d.Store.Set(ctx, "browser_cookies", "off")
+	_ = d.Store.Set(ctx, "gemini_web_endpoint", srv.URL)
+	_ = d.Store.Set(ctx, "gemini_cookie", "SID=abc; SAPISID=xyz")
+
+	_, err := GeminiWeb{}.Collect(ctx, d)
+	if err == nil {
+		t.Fatal("expected a parse error")
+	}
+	if !strings.Contains(err.Error(), "status 200") || !strings.Contains(err.Error(), fmt.Sprintf("%d bytes", len(body))) {
+		t.Fatalf("err = %v, want status and byte count", err)
+	}
+	raw, rerr := os.ReadFile(dump)
+	if rerr != nil {
+		t.Fatalf("dump file not written: %v", rerr)
+	}
+	if string(raw) != body {
+		t.Fatalf("dump = %q, want the raw response body", raw)
+	}
+	info, serr := os.Stat(dump)
+	if serr != nil {
+		t.Fatal(serr)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("dump perm = %o, want 600", perm)
 	}
 }
 

@@ -50,6 +50,38 @@ func TestMergeFamiliesKeepsArgonOutOfTheHeadline(t *testing.T) {
 	}
 }
 
+// The catch-all "Other models" card is not produced anymore: models outside
+// the tracked families and the prompt/flow credit pools are dropped, not
+// gathered into a card of their own.
+func TestMergeFamiliesDropsOtherCard(t *testing.T) {
+	models := []model.Snapshot{
+		{Provider: "antigravity", Metric: "gemini-4-neon-high", Remaining: 96},
+		{Provider: "antigravity", Metric: "some-untracked-model", Remaining: 42},
+	}
+	pools := []poolSeries{
+		{family: "gemini", label: "5-hour", remaining: 85},
+		{family: "gemini", label: "weekly", remaining: 96},
+	}
+	credits := []model.Series{
+		{Label: "Prompt credits", Remaining: 400, Total: 500, Unit: "credits"},
+		{Label: "Flow credits", Remaining: 80, Total: 100, Unit: "credits"},
+	}
+	cards := mergeFamilies(models, pools, credits)
+	if len(cards) != 1 || cards[0].Metric != "gemini_models" {
+		t.Fatalf("cards = %+v, want only the gemini card", cards)
+	}
+	for _, sn := range cards {
+		if sn.Metric == "other_models" {
+			t.Fatalf("other_models card still produced: %+v", sn)
+		}
+		for _, s := range sn.Series {
+			if s.Label == "Prompt credits" || s.Label == "Flow credits" {
+				t.Fatalf("credit series leaked into %+v", sn)
+			}
+		}
+	}
+}
+
 func TestQuotaSummarySendsTheHubIdentity(t *testing.T) {
 	var gotUA, gotAuth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
