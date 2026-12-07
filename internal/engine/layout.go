@@ -33,22 +33,23 @@ var groupDefs = []groupDef{
 	{ID: "google", Title: "Google AI", Providers: []string{"antigravity", "google-flow", "colab", "gemini-web"}},
 	{ID: "commandcode", Title: "Command Code", Providers: []string{"commandcode"}},
 	{ID: "opendesign", Title: "Open Design", Providers: []string{"opendesign"}},
-	{ID: "gcp", Title: "Google Cloud", Providers: []string{"gcp-monitoring", "gcp-billing"}},
+	{ID: "gcp", Title: "Google Cloud", Providers: []string{"gcp-monitoring", "gcp-billing", "gcp-credits"}},
 }
 
 // metricOrder puts a collector's cards in a sensible default order; cards not
 // listed follow in snapshot order.
-var metricOrder = []string{"gemini_models", "claude_models", "other_models", "gemini_web", "plan", "balance", "credits"}
+var metricOrder = []string{"gemini_models", "claude_models", "other_models", "gemini_web", "plan", "balance", "credits", "gcp_credits_remaining"}
 
 // itemLabels name the cards that would be ambiguous once several collectors
 // share a group.
 var itemLabels = map[string]string{
-	"antigravity/gemini_models": "Antigravity · Gemini",
-	"antigravity/claude_models": "Antigravity · Claude & GPT",
-	"antigravity/other_models":  "Antigravity · other models",
-	"google-flow/flow_credits":  "Flow credits",
-	"colab/compute_units":       "Colab compute units",
-	"gemini-web/gemini_web":     "Gemini Web",
+	"antigravity/gemini_models":         "Antigravity · Gemini",
+	"antigravity/claude_models":         "Antigravity · Claude & GPT",
+	"antigravity/other_models":          "Antigravity · other models",
+	"google-flow/flow_credits":          "Flow credits",
+	"colab/compute_units":               "Colab compute units",
+	"gemini-web/gemini_web":             "Gemini Web",
+	"gcp-credits/gcp_credits_remaining": "GCP credits",
 }
 
 // defaultHidden applies until the user picks: the catch-all model pool is

@@ -77,6 +77,7 @@ var minInterval = map[string]time.Duration{
 	"colab":          30 * time.Minute,
 	"google-flow":    30 * time.Minute,
 	"gemini-web":     30 * time.Minute,
+	"gcp-credits":    30 * time.Minute,
 	"gcp-monitoring": 10 * time.Minute,
 	"gcp-billing":    60 * time.Minute,
 	"commandcode":    2 * time.Minute,

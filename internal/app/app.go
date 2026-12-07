@@ -70,6 +70,7 @@ func New(ctx context.Context, cfg Config) (*App, error) {
 		providers.Antigravity{},
 		providers.GCPBilling{},
 		providers.GCPMonitoring{},
+		providers.GCPCredits{},
 		providers.Colab{},
 		providers.GoogleFlow{},
 		providers.GeminiWeb{},
